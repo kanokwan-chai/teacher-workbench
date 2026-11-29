@@ -206,6 +206,8 @@ export interface ExamBankItem {
     text: string;
     type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
     imageUrl?: string | null;
+    imageWidth?: number;
+    imageAlign?: 'left' | 'center' | 'right';
     options: string[];
     answerIndex: number;
     correctAnswerText?: string;
@@ -222,6 +224,8 @@ export interface ExamBankItem {
       text: string;
       type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
       imageUrl?: string | null;
+      imageWidth?: number;
+      imageAlign?: 'left' | 'center' | 'right';
       options: { text: string; originalIndex: number }[];
       correctOptionIndex: number;
       correctAnswerText?: string;

@@ -51,6 +51,8 @@ interface Question {
   wordBank?: string[];
   orderingItems?: { text: string; correctOrder: number }[];
   imageUrl?: string | null;
+  imageWidth?: number;
+  imageAlign?: 'left' | 'center' | 'right';
 }
 
 interface ExamVersion {
@@ -61,6 +63,8 @@ interface ExamVersion {
     section?: 1 | 2 | 3 | 4;
     type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
     imageUrl?: string | null;
+    imageWidth?: number;
+    imageAlign?: 'left' | 'center' | 'right';
     options: { text: string; originalIndex: number }[];
     correctOptionIndex: number; // New index of the correct answer in shuffled options
     correctAnswerText?: string;
@@ -656,6 +660,8 @@ export default function ExamShufflerPage() {
           section: q.section || getSectionNumber(q),
           type: q.type || 'multiple_choice',
           imageUrl: q.imageUrl || null,
+          imageWidth: q.imageWidth ?? 55,
+          imageAlign: q.imageAlign || 'left',
           options: optList,
           correctOptionIndex: correctIndex,
           correctAnswerText: q.correctAnswerText || '',
@@ -1838,14 +1844,96 @@ export default function ExamShufflerPage() {
                         </div>
                       </div>
 
-                      {/* Image Thumbnail Preview in Editor */}
+                      {/* Image Thumbnail Preview & Resizer in Editor */}
                       {q.imageUrl && (
-                        <div className="pl-2 pt-1">
-                          <img
-                            src={q.imageUrl}
-                            alt={`โจทย์ข้อ ${idx + 1}`}
-                            className="max-h-40 rounded-xl border border-slate-200 object-contain bg-white p-1"
-                          />
+                        <div className="p-3 bg-white rounded-2xl border border-sky-200/80 space-y-2.5">
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-bold text-slate-700">
+                                🖼️ ปรับขนาดภาพ: <span className="text-violet-700">{q.imageWidth ?? 55}%</span>
+                              </span>
+                              <input
+                                type="range"
+                                min={15}
+                                max={100}
+                                step={5}
+                                value={q.imageWidth ?? 55}
+                                onChange={(e) =>
+                                  handleUpdateQuestion(idx, {
+                                    ...q,
+                                    imageWidth: Number(e.target.value),
+                                  })
+                                }
+                                className="w-28 sm:w-36 accent-violet-600 cursor-pointer"
+                              />
+                              <div className="flex items-center gap-1">
+                                {[
+                                  { label: 'เล็ก', val: 30 },
+                                  { label: 'กลาง', val: 55 },
+                                  { label: 'ใหญ่', val: 80 },
+                                  { label: 'เต็ม', val: 100 },
+                                ].map((preset) => (
+                                  <button
+                                    key={preset.val}
+                                    type="button"
+                                    onClick={() =>
+                                      handleUpdateQuestion(idx, { ...q, imageWidth: preset.val })
+                                    }
+                                    className={`px-2 py-0.5 rounded-lg font-bold border transition ${
+                                      (q.imageWidth ?? 55) === preset.val
+                                        ? 'bg-violet-600 text-white border-violet-600'
+                                        : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-violet-50'
+                                    }`}
+                                  >
+                                    {preset.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1">
+                              <span className="font-semibold text-slate-500 mr-1">จัดวาง:</span>
+                              {(
+                                [
+                                  { id: 'left', label: 'ซ้าย' },
+                                  { id: 'center', label: 'กลาง' },
+                                  { id: 'right', label: 'ขวา' },
+                                ] as const
+                              ).map((al) => (
+                                <button
+                                  key={al.id}
+                                  type="button"
+                                  onClick={() =>
+                                    handleUpdateQuestion(idx, { ...q, imageAlign: al.id })
+                                  }
+                                  className={`px-2 py-0.5 rounded-lg font-bold border transition ${
+                                    (q.imageAlign || 'left') === al.id
+                                      ? 'bg-sky-600 text-white border-sky-600'
+                                      : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-sky-50'
+                                  }`}
+                                >
+                                  {al.label}
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+
+                          <div
+                            className={`flex ${
+                              q.imageAlign === 'center'
+                                ? 'justify-center'
+                                : q.imageAlign === 'right'
+                                ? 'justify-end'
+                                : 'justify-start'
+                            }`}
+                          >
+                            <img
+                              src={q.imageUrl}
+                              alt={`โจทย์ข้อ ${idx + 1}`}
+                              style={{ width: `${q.imageWidth ?? 55}%` }}
+                              className="max-w-full h-auto rounded-xl border border-slate-200 object-contain bg-white p-1 transition-all"
+                            />
+                          </div>
                         </div>
                       )}
 
@@ -2977,12 +3065,87 @@ export default function ExamShufflerPage() {
                             </div>
 
                             {q.imageUrl && (
-                              <div className="pl-3 my-1">
-                                <img
-                                  src={q.imageUrl}
-                                  alt={`โจทย์ข้อ ${idx + 1}`}
-                                  className="max-h-36 max-w-full object-contain rounded border border-slate-200"
-                                />
+                              <div className="pl-3 my-1.5 group/img">
+                                {/* Live Resize Bar on Paper Preview (hidden when printing) */}
+                                <div className="print:hidden mb-1 flex flex-wrap items-center gap-1.5 opacity-75 group-hover/img:opacity-100 transition text-[10px]">
+                                  <span className="font-bold text-slate-500">ขนาดภาพ {q.imageWidth ?? 55}%</span>
+                                  <input
+                                    type="range"
+                                    min={15}
+                                    max={100}
+                                    step={5}
+                                    value={q.imageWidth ?? 55}
+                                    onChange={(e) => {
+                                      const newWidth = Number(e.target.value);
+                                      setQuestions((prev) =>
+                                        prev.map((item, i) =>
+                                          i === q.questionIndexOriginal
+                                            ? { ...item, imageWidth: newWidth }
+                                            : item
+                                        )
+                                      );
+                                      setGeneratedVersions((prev) =>
+                                        prev.map((ver) => ({
+                                          ...ver,
+                                          questions: ver.questions.map((vq) =>
+                                            vq.questionIndexOriginal === q.questionIndexOriginal
+                                              ? { ...vq, imageWidth: newWidth }
+                                              : vq
+                                          ),
+                                        }))
+                                      );
+                                    }}
+                                    className="w-24 accent-violet-600 cursor-pointer"
+                                  />
+                                  {(['left', 'center', 'right'] as const).map((al) => (
+                                    <button
+                                      key={al}
+                                      type="button"
+                                      onClick={() => {
+                                        setQuestions((prev) =>
+                                          prev.map((item, i) =>
+                                            i === q.questionIndexOriginal
+                                              ? { ...item, imageAlign: al }
+                                              : item
+                                          )
+                                        );
+                                        setGeneratedVersions((prev) =>
+                                          prev.map((ver) => ({
+                                            ...ver,
+                                            questions: ver.questions.map((vq) =>
+                                              vq.questionIndexOriginal === q.questionIndexOriginal
+                                                ? { ...vq, imageAlign: al }
+                                                : vq
+                                            ),
+                                          }))
+                                        );
+                                      }}
+                                      className={`px-1.5 py-0.5 rounded font-bold border ${
+                                        (q.imageAlign || 'left') === al
+                                          ? 'bg-violet-600 text-white border-violet-600'
+                                          : 'bg-white text-slate-500 border-slate-200 hover:bg-violet-50'
+                                      }`}
+                                    >
+                                      {al === 'left' ? 'ซ้าย' : al === 'center' ? 'กลาง' : 'ขวา'}
+                                    </button>
+                                  ))}
+                                </div>
+                                <div
+                                  className={`flex ${
+                                    q.imageAlign === 'center'
+                                      ? 'justify-center'
+                                      : q.imageAlign === 'right'
+                                      ? 'justify-end'
+                                      : 'justify-start'
+                                  }`}
+                                >
+                                  <img
+                                    src={q.imageUrl}
+                                    alt={`โจทย์ข้อ ${idx + 1}`}
+                                    style={{ width: `${q.imageWidth ?? 55}%` }}
+                                    className="max-w-full h-auto object-contain rounded border border-slate-200 print:border-none"
+                                  />
+                                </div>
                               </div>
                             )}
 
