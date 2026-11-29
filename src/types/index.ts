@@ -254,6 +254,7 @@ export interface ExamBankItem {
       essayTitle?: string;
       essayInstruction?: string;
     };
+    sectionOrder?: (1 | 2 | 3 | 4)[];
   };
   createdAt: string;
 }

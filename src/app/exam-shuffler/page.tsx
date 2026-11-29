@@ -180,6 +180,7 @@ export default function ExamShufflerPage() {
   const [fillInstruction, setFillInstruction] = useState('ให้นักเรียนเขียนคำตอบหรือผลลัพธ์ที่ถูกต้องลงในช่องว่างที่กำหนดให้');
   const [essayTitle, setEssayTitle] = useState('ตอนที่ 3: ข้อสอบแบบแสดงวิธีทำ (อัตนัย)');
   const [essayInstruction, setEssayInstruction] = useState('ให้นักเรียนเขียนแสดงวิธีทำ หรือคำนวณหาคำตอบโดยละเอียด');
+  const [sectionOrder, setSectionOrder] = useState<(1 | 2 | 3 | 4)[]>([1, 2, 3, 4]);
   const [showSectionConfig, setShowSectionConfig] = useState(false);
 
   // Bank Edit Modal & Sync States
@@ -227,6 +228,7 @@ export default function ExamShufflerPage() {
           essayTitle,
           essayInstruction,
         },
+        sectionOrder,
       },
       createdAt: activeBankId
         ? (examBankList.find((b) => b.id === activeBankId)?.createdAt || new Date().toISOString())
@@ -264,6 +266,9 @@ export default function ExamShufflerPage() {
         if (sh.fillInstruction) setFillInstruction(sh.fillInstruction);
         if (sh.essayTitle) setEssayTitle(sh.essayTitle);
         if (sh.essayInstruction) setEssayInstruction(sh.essayInstruction);
+      }
+      if (item.headerConfig.sectionOrder && item.headerConfig.sectionOrder.length > 0) {
+        setSectionOrder(item.headerConfig.sectionOrder);
       }
     }
 
@@ -318,6 +323,9 @@ export default function ExamShufflerPage() {
         if (sh.fillInstruction) setFillInstruction(sh.fillInstruction);
         if (sh.essayTitle) setEssayTitle(sh.essayTitle);
         if (sh.essayInstruction) setEssayInstruction(sh.essayInstruction);
+      }
+      if (item.headerConfig.sectionOrder && item.headerConfig.sectionOrder.length > 0) {
+        setSectionOrder(item.headerConfig.sectionOrder);
       }
     }
 
@@ -616,8 +624,8 @@ export default function ExamShufflerPage() {
       });
 
       let qList: { q: Question; origIdx: number }[] = [];
-      [1, 2, 3, 4].forEach((sec) => {
-        let groupItems = groups[sec];
+      sectionOrder.forEach((sec) => {
+        let groupItems = groups[sec] || [];
         if (shuffleQ && label !== 'A') {
           groupItems = shuffleArray(groupItems);
         }
@@ -827,6 +835,70 @@ export default function ExamShufflerPage() {
     setQuestions(questions.filter((_, i) => i !== index));
   };
 
+  const resolveQuestionSection = (q: { section?: 1 | 2 | 3 | 4; type?: string }): 1 | 2 | 3 | 4 => {
+    if (q.section) return q.section;
+    const t = q.type || 'multiple_choice';
+    if (t === 'multiple_choice') return 1;
+    if (
+      t === 'coding_output' ||
+      t === 'fill_blank' ||
+      t === 'matching' ||
+      t === 'word_bank' ||
+      t === 'ordering'
+    ) {
+      return 2;
+    }
+    if (t === 'essay') return 3;
+    return 1;
+  };
+
+  const handleMoveSection = (secId: 1 | 2 | 3 | 4, direction: 'up' | 'down') => {
+    // Collect active sections in their current display order
+    const presentOrder: (1 | 2 | 3 | 4)[] = [];
+    questions.forEach((q) => {
+      const s = resolveQuestionSection(q);
+      if (!presentOrder.includes(s)) presentOrder.push(s);
+    });
+
+    const currentIdx = presentOrder.indexOf(secId);
+    if (currentIdx === -1) return;
+    const targetIdx = direction === 'up' ? currentIdx - 1 : currentIdx + 1;
+    if (targetIdx < 0 || targetIdx >= presentOrder.length) return;
+
+    const swapped = [...presentOrder];
+    [swapped[currentIdx], swapped[targetIdx]] = [swapped[targetIdx], swapped[currentIdx]];
+
+    const remaining = ([1, 2, 3, 4] as (1 | 2 | 3 | 4)[]).filter((s) => !swapped.includes(s));
+    const nextOrder = [...swapped, ...remaining];
+    setSectionOrder(nextOrder);
+
+    // Move ALL questions of each section together in the new order
+    const buckets: Record<number, Question[]> = { 1: [], 2: [], 3: [], 4: [] };
+    questions.forEach((q) => {
+      const s = resolveQuestionSection(q);
+      buckets[s].push({ ...q, section: s });
+    });
+    const reorderedQuestions = nextOrder.flatMap((s) => buckets[s]);
+    setQuestions(reorderedQuestions);
+
+    // Also keep any already-generated versions in sync with the new section order
+    if (generatedVersions.length > 0) {
+      setGeneratedVersions((prev) =>
+        prev.map((ver) => {
+          const vBuckets: Record<number, typeof ver.questions> = { 1: [], 2: [], 3: [], 4: [] };
+          ver.questions.forEach((vq) => {
+            const s = resolveQuestionSection(vq);
+            vBuckets[s].push({ ...vq, section: s });
+          });
+          return {
+            ...ver,
+            questions: nextOrder.flatMap((s) => vBuckets[s]),
+          };
+        })
+      );
+    }
+  };
+
   const lastFocusedInputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
@@ -929,7 +1001,11 @@ export default function ExamShufflerPage() {
 
       const sections: WorksheetSection[] = Object.keys(sectionBuckets)
         .map(Number)
-        .sort((a, b) => a - b)
+        .sort((a, b) => {
+          const ia = sectionOrder.indexOf(a as 1 | 2 | 3 | 4);
+          const ib = sectionOrder.indexOf(b as 1 | 2 | 3 | 4);
+          return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+        })
         .map((secNum) => {
           const title =
             secNum === 1 ? mcTitle : secNum === 2 ? fillTitle : secNum === 3 ? essayTitle : matchingTitle;
@@ -1695,41 +1771,87 @@ export default function ExamShufflerPage() {
                     return (
                       <div key={q.id} className="space-y-3">
                         {/* Section Header Divider (Shown ONLY ONCE when a new section starts!) */}
-                        {isFirstInSec && (
-                          <div className="mt-4 p-4 rounded-2xl bg-slate-900 text-white shadow-sm flex flex-wrap items-center justify-between gap-3">
-                            <div className="flex-1 min-w-[240px] space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="px-2.5 py-0.5 rounded-full bg-brand-500 text-white text-[11px] font-extrabold">
-                                  📌 ตอนที่ {qSec}
-                                </span>
+                        {isFirstInSec && (() => {
+                          const presentSections: (1 | 2 | 3 | 4)[] = [];
+                          questions.forEach((item) => {
+                            const s = resolveQuestionSection(item);
+                            if (!presentSections.includes(s)) presentSections.push(s);
+                          });
+                          const secPos = presentSections.indexOf(qSec as 1 | 2 | 3 | 4);
+                          const secCount = questions.filter((item) => resolveQuestionSection(item) === qSec).length;
+                          const canMoveUp = secPos > 0;
+                          const canMoveDown = secPos !== -1 && secPos < presentSections.length - 1;
+
+                          return (
+                            <div className="mt-4 p-4 rounded-2xl bg-slate-900 text-white shadow-sm flex flex-wrap items-center justify-between gap-3">
+                              <div className="flex-1 min-w-[240px] space-y-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="px-2.5 py-0.5 rounded-full bg-brand-500 text-white text-[11px] font-extrabold shrink-0">
+                                    📌 ตอนที่ {secPos >= 0 ? secPos + 1 : qSec} ({secCount} ข้อ)
+                                  </span>
+                                  <input
+                                    type="text"
+                                    value={secBannerTitle}
+                                    onChange={(e) => {
+                                      if (qSec === 2) setFillTitle(e.target.value);
+                                      else if (qSec === 3) setEssayTitle(e.target.value);
+                                      else if (qSec === 4) setMatchingTitle(e.target.value);
+                                      else setMcTitle(e.target.value);
+                                    }}
+                                    className="flex-1 bg-white/10 hover:bg-white/15 focus:bg-white focus:text-slate-900 px-2.5 py-1 rounded-lg text-xs font-extrabold text-white focus:outline-none transition"
+                                    placeholder={`ชื่อหัวข้อตอนที่ ${secPos >= 0 ? secPos + 1 : qSec}...`}
+                                  />
+                                </div>
                                 <input
                                   type="text"
-                                  value={secBannerTitle}
+                                  value={secBannerInst}
                                   onChange={(e) => {
-                                    if (qSec === 2) setFillTitle(e.target.value);
-                                    else if (qSec === 3) setEssayTitle(e.target.value);
-                                    else if (qSec === 4) setMatchingTitle(e.target.value);
-                                    else setMcTitle(e.target.value);
+                                    if (qSec === 2) setFillInstruction(e.target.value);
+                                    else if (qSec === 3) setEssayInstruction(e.target.value);
+                                    else if (qSec === 4) setMatchingInstruction(e.target.value);
+                                    else setMcInstruction(e.target.value);
                                   }}
-                                  className="flex-1 bg-white/10 hover:bg-white/15 focus:bg-white focus:text-slate-900 px-2.5 py-1 rounded-lg text-xs font-extrabold text-white focus:outline-none transition"
-                                  placeholder={`ชื่อหัวข้อตอนที่ ${qSec}...`}
+                                  className="w-full bg-transparent hover:bg-white/10 focus:bg-white focus:text-slate-900 px-2.5 py-0.5 rounded-lg text-[11px] text-slate-300 focus:outline-none transition"
+                                  placeholder="คำชี้แจงประจำตอน..."
                                 />
                               </div>
-                              <input
-                                type="text"
-                                value={secBannerInst}
-                                onChange={(e) => {
-                                  if (qSec === 2) setFillInstruction(e.target.value);
-                                  else if (qSec === 3) setEssayInstruction(e.target.value);
-                                  else if (qSec === 4) setMatchingInstruction(e.target.value);
-                                  else setMcInstruction(e.target.value);
-                                }}
-                                className="w-full bg-transparent hover:bg-white/10 focus:bg-white focus:text-slate-900 px-2.5 py-0.5 rounded-lg text-[11px] text-slate-300 focus:outline-none transition"
-                                placeholder="คำชี้แจงประจำตอน..."
-                              />
+
+                              {/* Section Reorder Arrows (Moves entire section + all its questions!) */}
+                              {presentSections.length > 1 && (
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <button
+                                    type="button"
+                                    disabled={!canMoveUp}
+                                    onClick={() => handleMoveSection(qSec as 1 | 2 | 3 | 4, 'up')}
+                                    title="เลื่อนตอนนี้ขึ้นทั้งชุด"
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                                      canMoveUp
+                                        ? 'bg-white/15 hover:bg-violet-500 text-white border-white/25 cursor-pointer'
+                                        : 'bg-white/5 text-slate-500 border-white/10 cursor-not-allowed'
+                                    }`}
+                                  >
+                                    <ChevronUp className="w-4 h-4" />
+                                    <span>เลื่อนขึ้น</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={!canMoveDown}
+                                    onClick={() => handleMoveSection(qSec as 1 | 2 | 3 | 4, 'down')}
+                                    title="เลื่อนตอนนี้ลงทั้งชุด"
+                                    className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition ${
+                                      canMoveDown
+                                        ? 'bg-white/15 hover:bg-violet-500 text-white border-white/25 cursor-pointer'
+                                        : 'bg-white/5 text-slate-500 border-white/10 cursor-not-allowed'
+                                    }`}
+                                  >
+                                    <ChevronDown className="w-4 h-4" />
+                                    <span>เลื่อนลง</span>
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          </div>
-                        )}
+                          );
+                        })()}
 
                         <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3">
                           <div className="flex flex-wrap items-center justify-between gap-3">
