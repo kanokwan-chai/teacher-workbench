@@ -1,4 +1,4 @@
-import { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Packer, Table, TableRow, TableCell, WidthType, BorderStyle } from 'docx';
+import { Document, Paragraph, TextRun, HeadingLevel, AlignmentType, Packer, Table, TableRow, TableCell, WidthType, BorderStyle, ShadingType, VerticalAlign } from 'docx';
 import jsPDF from 'jspdf';
 import { QuestionSet, Worksheet, LessonSummary } from '@/types';
 
@@ -385,6 +385,99 @@ export async function generateWorksheetDocx(
       }
 
       docChildren.push(new Paragraph({ children: qRuns }));
+
+      // Word Bank Box (กรอบคำตอบ)
+      if (q.wordBank && q.wordBank.length > 0) {
+        docChildren.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: [
+              new TableRow({
+                children: [
+                  new TableCell({
+                    shading: { type: ShadingType.SOLID, color: 'F3F4F6', fill: 'F3F4F6' },
+                    borders: {
+                      top: { style: BorderStyle.SINGLE, size: 6, color: '9CA3AF' },
+                      bottom: { style: BorderStyle.SINGLE, size: 6, color: '9CA3AF' },
+                      left: { style: BorderStyle.SINGLE, size: 6, color: '9CA3AF' },
+                      right: { style: BorderStyle.SINGLE, size: 6, color: '9CA3AF' },
+                    },
+                    margins: { top: 140, bottom: 140, left: 200, right: 200 },
+                    children: [
+                      new Paragraph({
+                        alignment: AlignmentType.CENTER,
+                        children: [
+                          new TextRun({ text: 'กรอบคำตอบ:  ', bold: true, size: 24, color: '111827' }),
+                          new TextRun({ text: q.wordBank.join('   |   '), size: 24, color: '1F2937' }),
+                        ],
+                      }),
+                    ],
+                  }),
+                ],
+              }),
+            ],
+          }),
+          new Paragraph({ text: '' })
+        );
+      }
+
+      // Ordering Table (ตารางเรียงลำดับขั้นตอน)
+      if (q.orderingItems && q.orderingItems.length > 0) {
+        docChildren.push(
+          new Table({
+            width: { size: 100, type: WidthType.PERCENTAGE },
+            rows: q.orderingItems.map(
+              (item) =>
+                new TableRow({
+                  children: [
+                    new TableCell({
+                      width: { size: 75, type: WidthType.PERCENTAGE },
+                      verticalAlign: VerticalAlign.CENTER,
+                      margins: { top: 110, bottom: 110, left: 160, right: 160 },
+                      borders: {
+                        top: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                        bottom: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                        left: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                        right: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                      },
+                      children: [
+                        new Paragraph({
+                          children: [new TextRun({ text: item.text, size: 24 })],
+                        }),
+                      ],
+                    }),
+                    new TableCell({
+                      width: { size: 25, type: WidthType.PERCENTAGE },
+                      verticalAlign: VerticalAlign.CENTER,
+                      margins: { top: 110, bottom: 110, left: 120, right: 120 },
+                      borders: {
+                        top: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                        bottom: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                        left: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                        right: { style: BorderStyle.SINGLE, size: 4, color: '9CA3AF' },
+                      },
+                      children: [
+                        new Paragraph({
+                          alignment: AlignmentType.CENTER,
+                          children: [
+                            new TextRun({ text: 'ลำดับที่ ', size: 24 }),
+                            new TextRun({
+                              text: includeAnswerKey ? `${item.correctOrder}` : '......',
+                              bold: includeAnswerKey,
+                              color: includeAnswerKey ? '059669' : '111827',
+                              size: 24,
+                            }),
+                          ],
+                        }),
+                      ],
+                    }),
+                  ],
+                })
+            ),
+          }),
+          new Paragraph({ text: '' })
+        );
+      }
 
       // Code Snippet block
       if (q.codeSnippet) {

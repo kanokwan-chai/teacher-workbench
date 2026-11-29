@@ -126,6 +126,8 @@ export interface WorksheetSection {
     number: number;
     question: string;
     codeSnippet?: string;
+    wordBank?: string[];
+    orderingItems?: { text: string; correctOrder: number }[];
     subItems?: { label: string; answer?: string }[];
     answerKey?: string;
     linesCount?: number;
@@ -202,7 +204,7 @@ export interface ExamBankItem {
   questions: {
     id: string;
     text: string;
-    type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output';
+    type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
     imageUrl?: string | null;
     options: string[];
     answerIndex: number;
@@ -210,13 +212,15 @@ export interface ExamBankItem {
     matchingPairs?: { left: string; right: string }[];
     codeSnippet?: string;
     subItems?: { label: string; answer: string }[];
+    wordBank?: string[];
+    orderingItems?: { text: string; correctOrder: number }[];
   }[];
   generatedVersions?: {
     versionCode: string;
     questions: {
       questionIndexOriginal: number;
       text: string;
-      type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output';
+      type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
       imageUrl?: string | null;
       options: { text: string; originalIndex: number }[];
       correctOptionIndex: number;
@@ -224,6 +228,8 @@ export interface ExamBankItem {
       matchingPairs?: { left: string; right: string }[];
       codeSnippet?: string;
       subItems?: { label: string; answer: string }[];
+      wordBank?: string[];
+      orderingItems?: { text: string; correctOrder: number }[];
     }[];
   }[];
   headerConfig?: {

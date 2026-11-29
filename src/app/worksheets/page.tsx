@@ -685,6 +685,44 @@ function WorksheetGeneratorContent() {
                           </div>
                         </div>
 
+                        {/* Optional Word Bank Box (กรอบคำตอบ) */}
+                        {q.wordBank && q.wordBank.length > 0 && (
+                          <div className="w-full bg-slate-100 print:bg-slate-100 border border-slate-400 px-4 py-2.5 text-center text-xs text-slate-900 leading-relaxed">
+                            <span className="font-extrabold mr-2">กรอบคำตอบ:</span>
+                            {q.wordBank.map((word, wIdx) => (
+                              <span key={wIdx}>
+                                <span className="font-medium">{word}</span>
+                                {wIdx < (q.wordBank?.length || 0) - 1 && (
+                                  <span className="mx-2 text-slate-500">|</span>
+                                )}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
+                        {/* Optional Ordering Table (ตารางเรียงลำดับขั้นตอน) */}
+                        {q.orderingItems && q.orderingItems.length > 0 && (
+                          <table className="w-full border-collapse border border-slate-400 text-xs text-slate-900 bg-white">
+                            <tbody>
+                              {q.orderingItems.map((item, oIdx) => (
+                                <tr key={oIdx} className="border-b border-slate-400 last:border-b-0">
+                                  <td className="border-r border-slate-400 px-3 py-2 font-medium text-slate-900 w-[74%]">
+                                    {item.text}
+                                  </td>
+                                  <td className="px-3 py-2 text-center font-medium text-slate-800 w-[26%] whitespace-nowrap">
+                                    ลำดับที่{' '}
+                                    {showAnswerKey ? (
+                                      <span className="font-extrabold text-rose-600">{item.correctOrder}</span>
+                                    ) : (
+                                      '......'
+                                    )}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+
                         {/* Optional Code Block */}
                         {q.codeSnippet && (
                           <pre className="bg-slate-50 border border-slate-300 rounded-xl p-3 font-mono text-[11px] text-slate-900 overflow-x-auto leading-relaxed">

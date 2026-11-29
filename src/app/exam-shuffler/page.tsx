@@ -41,13 +41,15 @@ interface Question {
   id: string;
   text: string;
   section?: 1 | 2 | 3 | 4;
-  type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output';
+  type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
   options: string[];
   answerIndex: number;
   correctAnswerText?: string;
   matchingPairs?: { left: string; right: string }[];
   codeSnippet?: string;
   subItems?: { label: string; answer: string }[];
+  wordBank?: string[];
+  orderingItems?: { text: string; correctOrder: number }[];
   imageUrl?: string | null;
 }
 
@@ -57,7 +59,7 @@ interface ExamVersion {
     questionIndexOriginal: number;
     text: string;
     section?: 1 | 2 | 3 | 4;
-    type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output';
+    type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering';
     imageUrl?: string | null;
     options: { text: string; originalIndex: number }[];
     correctOptionIndex: number; // New index of the correct answer in shuffled options
@@ -65,6 +67,8 @@ interface ExamVersion {
     matchingPairs?: { left: string; right: string }[];
     codeSnippet?: string;
     subItems?: { label: string; answer: string }[];
+    wordBank?: string[];
+    orderingItems?: { text: string; correctOrder: number }[];
   }[];
 }
 
@@ -589,7 +593,7 @@ export default function ExamShufflerPage() {
       if (q.section) return q.section;
       const t = q.type || 'multiple_choice';
       if (t === 'multiple_choice') return 1;
-      if (t === 'coding_output' || t === 'fill_blank' || t === 'matching') return 2;
+      if (t === 'coding_output' || t === 'fill_blank' || t === 'matching' || t === 'word_bank' || t === 'ordering') return 2;
       if (t === 'essay') return 3;
       return 1;
     };
@@ -628,6 +632,24 @@ export default function ExamShufflerPage() {
 
         const correctIndex = optList.findIndex((item) => item.originalIndex === q.answerIndex);
 
+        let versionWordBank = q.wordBank ? [...q.wordBank] : [];
+        let versionSubItems = q.subItems ? [...q.subItems] : [];
+        let versionOrderingItems = q.orderingItems ? [...q.orderingItems] : [];
+
+        if (label !== 'A') {
+          if (q.type === 'word_bank') {
+            if (shuffleOpt && versionWordBank.length > 1) {
+              versionWordBank = shuffleArray(versionWordBank);
+            }
+            if (shuffleQ && versionSubItems.length > 1) {
+              versionSubItems = shuffleArray(versionSubItems);
+            }
+          }
+          if (q.type === 'ordering' && (shuffleQ || shuffleOpt) && versionOrderingItems.length > 1) {
+            versionOrderingItems = shuffleArray(versionOrderingItems);
+          }
+        }
+
         return {
           questionIndexOriginal: origIdx,
           text: q.text,
@@ -639,7 +661,9 @@ export default function ExamShufflerPage() {
           correctAnswerText: q.correctAnswerText || '',
           matchingPairs: q.matchingPairs || [],
           codeSnippet: q.codeSnippet || '',
-          subItems: q.subItems || [],
+          subItems: versionSubItems,
+          wordBank: versionWordBank,
+          orderingItems: versionOrderingItems,
         };
       });
 
@@ -692,13 +716,17 @@ export default function ExamShufflerPage() {
   };
 
   const handleAddQuestion = (
-    type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output',
+    type?: 'multiple_choice' | 'fill_blank' | 'essay' | 'matching' | 'coding_output' | 'word_bank' | 'ordering',
     sectionOverride?: 1 | 2 | 3 | 4
   ) => {
     const lastQ = questions.length > 0 ? questions[questions.length - 1] : null;
     const lastSec = lastQ
       ? lastQ.section ||
-        (lastQ.type === 'coding_output' || lastQ.type === 'fill_blank' || lastQ.type === 'matching'
+        (lastQ.type === 'coding_output' ||
+        lastQ.type === 'fill_blank' ||
+        lastQ.type === 'matching' ||
+        lastQ.type === 'word_bank' ||
+        lastQ.type === 'ordering'
           ? 2
           : lastQ.type === 'essay'
           ? 3
@@ -729,6 +757,10 @@ export default function ExamShufflerPage() {
           ? `จงอธิบายและแสดงวิธีทำ ข้อที่ ${questions.length + 1}`
           : resolvedType === 'coding_output'
           ? `เติมผลลัพธ์จากการเข้าถึงข้อมูล (5 คะแนน)`
+          : resolvedType === 'word_bank'
+          ? `จงนำคำในกรอบคำตอบมาเติมลงในช่องว่างให้ถูกต้องสมบูรณ์`
+          : resolvedType === 'ordering'
+          ? `จงเรียงลำดับขั้นตอนการสร้างโฟลเดอร์ใหม่ให้ถูกต้อง โดยใส่หมายเลขลำดับที่ 1 - 5`
           : `จงจับคู่ข้อความฝั่งซ้ายและฝั่งขวาให้สัมพันธ์กัน ข้อที่ ${questions.length + 1}`,
       type: resolvedType,
       options: ['ตัวเลือก ก', 'ตัวเลือก ข', 'ตัวเลือก ค', 'ตัวเลือก ง'],
@@ -738,6 +770,20 @@ export default function ExamShufflerPage() {
         resolvedType === 'coding_output'
           ? `# กำหนดโค้ดดังนี้\ntemperature = [28, 31, 29, 33, 35, 30]\nprint(temperature[0])\nprint(temperature[3])\nprint(temperature[5])\n\n# กำหนดอาร์เรย์ 2 มิติดังนี้\ndata = [\n    [12, 15, 18],\n    [21, 24, 27],\n    [30, 33, 36]\n]\nprint(data[2][1])\nprint(data[0][2])`
           : '',
+      wordBank:
+        resolvedType === 'word_bank'
+          ? ['This PC', 'Packet', 'ตัวเลข', 'โดเมน', 'CPU', '.docx']
+          : [],
+      orderingItems:
+        resolvedType === 'ordering'
+          ? [
+              { text: 'เลือกรายการ Folder', correctOrder: 3 },
+              { text: 'พิมพ์ชื่อโฟลเดอร์ที่ต้องการ', correctOrder: 4 },
+              { text: 'คลิกเมาส์ขวาในตำแหน่งที่ต้องการสร้างโฟลเดอร์', correctOrder: 1 },
+              { text: 'กด Enter เพื่อยืนยันชื่อโฟลเดอร์', correctOrder: 5 },
+              { text: 'คลิกที่ New', correctOrder: 2 },
+            ]
+          : [],
       subItems:
         resolvedType === 'coding_output'
           ? [
@@ -746,6 +792,13 @@ export default function ExamShufflerPage() {
               { label: 'temperature[5]', answer: '30' },
               { label: 'data[2][1]', answer: '33' },
               { label: 'data[0][2]', answer: '18' },
+            ]
+          : resolvedType === 'word_bank'
+          ? [
+              { label: 'นามสกุลไฟล์มาตรฐานของโปรแกรม Microsoft Word คือ', answer: '.docx' },
+              { label: 'หน่วยประมวลผลกลางที่เปรียบเสมือนสมองของคอมพิวเตอร์ คือ', answer: 'CPU' },
+              { label: 'ข้อมูลที่ถูกแบ่งเป็นชิ้นย่อยๆ เพื่อส่งผ่านเครือข่ายอินเทอร์เน็ต เรียกว่า', answer: 'Packet' },
+              { label: 'ไอคอนที่ใช้เปิดดูไดรฟ์และพื้นที่จัดเก็บข้อมูลทั้งหมดในเครื่อง Windows คือ', answer: 'This PC' },
             ]
           : [],
       matchingPairs: [
@@ -835,6 +888,8 @@ export default function ExamShufflerPage() {
             correctAnswerText: vq.correctAnswerText,
             codeSnippet: vq.codeSnippet,
             subItems: vq.subItems,
+            wordBank: vq.wordBank,
+            orderingItems: vq.orderingItems,
           }))
         : questions.map((q) => ({
             text: q.text,
@@ -845,13 +900,19 @@ export default function ExamShufflerPage() {
             correctAnswerText: q.correctAnswerText,
             codeSnippet: q.codeSnippet,
             subItems: q.subItems,
+            wordBank: q.wordBank,
+            orderingItems: q.orderingItems,
           }));
 
       const sectionBuckets: Record<number, typeof rawQs> = {};
       rawQs.forEach((q) => {
         const secNum =
           q.section ||
-          (q.type === 'coding_output' || q.type === 'fill_blank' || q.type === 'matching'
+          (q.type === 'coding_output' ||
+          q.type === 'fill_blank' ||
+          q.type === 'matching' ||
+          q.type === 'word_bank' ||
+          q.type === 'ordering'
             ? 2
             : q.type === 'essay'
             ? 3
@@ -890,6 +951,8 @@ export default function ExamShufflerPage() {
                 number: idx + 1,
                 question: mcText,
                 codeSnippet: q.codeSnippet,
+                wordBank: q.type === 'word_bank' ? q.wordBank : undefined,
+                orderingItems: q.type === 'ordering' ? q.orderingItems : undefined,
                 subItems: q.subItems?.map((s, sIdx) => ({
                   id: `sub-${idx}-${sIdx}`,
                   label: s.label,
@@ -902,7 +965,12 @@ export default function ExamShufflerPage() {
                     ? ('lines' as const)
                     : ('blank' as const),
                 linesCount: q.type === 'essay' ? 4 : q.type === 'fill_blank' ? 2 : 0,
-                score: q.subItems?.length ? q.subItems.length : 1,
+                score:
+                  q.type === 'ordering' && q.orderingItems?.length
+                    ? q.orderingItems.length
+                    : q.subItems?.length
+                    ? q.subItems.length
+                    : 1,
                 answerKey: isMC
                   ? `${CHOICE_LABELS[q.answerIndex] || 'ก'}`
                   : q.correctAnswerText || '',
@@ -951,8 +1019,15 @@ export default function ExamShufflerPage() {
         const qInVersion = v.questions.find((item) => item.questionIndexOriginal === origIdx);
         if (qInVersion) {
           const versionQNum = v.questions.indexOf(qInVersion) + 1;
-          const choiceStr = CHOICE_LABELS[qInVersion.correctOptionIndex];
-          keyText += `   • ชุด ${v.versionCode} (ข้อ ${versionQNum}): ตอบ ${choiceStr}.\n`;
+          const choiceStr =
+            qInVersion.type === 'word_bank' || qInVersion.type === 'coding_output'
+              ? (qInVersion.subItems || []).map((s, i) => `${i + 1}) ${s.answer}`).join(', ')
+              : qInVersion.type === 'ordering'
+              ? (qInVersion.orderingItems || []).map((it, i) => `แถว${i + 1}=ลำดับที่ ${it.correctOrder}`).join(', ')
+              : qInVersion.type === 'fill_blank' || qInVersion.type === 'essay'
+              ? qInVersion.correctAnswerText || 'ข้อเขียน'
+              : `${CHOICE_LABELS[qInVersion.correctOptionIndex]}.`;
+          keyText += `   • ชุด ${v.versionCode} (ข้อ ${versionQNum}): ตอบ ${choiceStr}\n`;
         }
       });
       keyText += `\n`;
@@ -1530,6 +1605,18 @@ export default function ExamShufflerPage() {
                       <Plus className="w-3.5 h-3.5" /> 📌 เพิ่ม "ตอนที่ 2" (เติมคำตอบสั้น)
                     </button>
                     <button
+                      onClick={() => handleAddQuestion('word_bank', 2)}
+                      className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> 📦 เพิ่ม "ตอนที่ 2" (กรอบคำตอบ)
+                    </button>
+                    <button
+                      onClick={() => handleAddQuestion('ordering', 2)}
+                      className="bg-rose-600 hover:bg-rose-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shadow-2xs"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> 🔢 เพิ่ม "ตอนที่ 2" (เรียงลำดับขั้นตอน)
+                    </button>
+                    <button
                       onClick={() => handleAddQuestion('essay', 3)}
                       className="bg-amber-600 hover:bg-amber-700 text-white font-bold px-3.5 py-2 rounded-xl text-xs flex items-center gap-1.5 transition shadow-2xs"
                     >
@@ -1548,7 +1635,11 @@ export default function ExamShufflerPage() {
                   {questions.map((q, idx) => {
                     const qSec =
                       q.section ||
-                      (q.type === 'coding_output' || q.type === 'fill_blank' || q.type === 'matching'
+                      (q.type === 'coding_output' ||
+                      q.type === 'fill_blank' ||
+                      q.type === 'matching' ||
+                      q.type === 'word_bank' ||
+                      q.type === 'ordering'
                         ? 2
                         : q.type === 'essay'
                         ? 3
@@ -1556,7 +1647,11 @@ export default function ExamShufflerPage() {
                     const prevQ = idx > 0 ? questions[idx - 1] : null;
                     const prevSec = prevQ
                       ? prevQ.section ||
-                        (prevQ.type === 'coding_output' || prevQ.type === 'fill_blank' || prevQ.type === 'matching'
+                        (prevQ.type === 'coding_output' ||
+                        prevQ.type === 'fill_blank' ||
+                        prevQ.type === 'matching' ||
+                        prevQ.type === 'word_bank' ||
+                        prevQ.type === 'ordering'
                           ? 2
                           : prevQ.type === 'essay'
                           ? 3
@@ -1566,7 +1661,11 @@ export default function ExamShufflerPage() {
                     const nextQ = idx < questions.length - 1 ? questions[idx + 1] : null;
                     const nextSec = nextQ
                       ? nextQ.section ||
-                        (nextQ.type === 'coding_output' || nextQ.type === 'fill_blank' || nextQ.type === 'matching'
+                        (nextQ.type === 'coding_output' ||
+                        nextQ.type === 'fill_blank' ||
+                        nextQ.type === 'matching' ||
+                        nextQ.type === 'word_bank' ||
+                        nextQ.type === 'ordering'
                           ? 2
                           : nextQ.type === 'essay'
                           ? 3
@@ -1641,16 +1740,39 @@ export default function ExamShufflerPage() {
                                     | 'fill_blank'
                                     | 'essay'
                                     | 'matching'
-                                    | 'coding_output';
-                                  handleUpdateQuestion(idx, {
+                                    | 'coding_output'
+                                    | 'word_bank'
+                                    | 'ordering';
+                                  const updatedQ: Question = {
                                     ...q,
                                     type: newType,
-                                  });
+                                  };
+                                  if (newType === 'word_bank' && (!q.wordBank || q.wordBank.length === 0)) {
+                                    updatedQ.wordBank = ['This PC', 'Packet', 'ตัวเลข', 'โดเมน', 'CPU', '.docx'];
+                                    if (!q.subItems || q.subItems.length === 0) {
+                                      updatedQ.subItems = [
+                                        { label: 'นามสกุลไฟล์มาตรฐานของ Microsoft Word คือ', answer: '.docx' },
+                                        { label: 'หน่วยประมวลผลกลางของคอมพิวเตอร์ คือ', answer: 'CPU' },
+                                      ];
+                                    }
+                                  }
+                                  if (newType === 'ordering' && (!q.orderingItems || q.orderingItems.length === 0)) {
+                                    updatedQ.orderingItems = [
+                                      { text: 'เลือกรายการ Folder', correctOrder: 3 },
+                                      { text: 'พิมพ์ชื่อโฟลเดอร์ที่ต้องการ', correctOrder: 4 },
+                                      { text: 'คลิกเมาส์ขวาในตำแหน่งที่ต้องการสร้างโฟลเดอร์', correctOrder: 1 },
+                                      { text: 'กด Enter เพื่อยืนยันชื่อโฟลเดอร์', correctOrder: 5 },
+                                      { text: 'คลิกที่ New', correctOrder: 2 },
+                                    ];
+                                  }
+                                  handleUpdateQuestion(idx, updatedQ);
                                 }}
                                 className="px-2.5 py-1.5 rounded-xl border border-slate-200 text-xs font-bold bg-white text-slate-800 flex-shrink-0 focus:outline-none focus:ring-2 focus:ring-brand-500"
                               >
                                 <option value="multiple_choice">📝 ปรนัย (ตัวเลือก ก-ง)</option>
                                 <option value="fill_blank">✏️ เติมคำ / ตอบสั้น</option>
+                                <option value="word_bank">📦 กรอบคำตอบ (Word Bank)</option>
+                                <option value="ordering">🔢 เรียงลำดับขั้นตอน (ตาราง)</option>
                                 <option value="coding_output">💻 โจทย์โค้ด / เติมผลลัพธ์ย่อย</option>
                                 <option value="essay">📄 อัตนัย / เขียนบรรยาย</option>
                                 <option value="matching">🔗 จับคู่ (Matching)</option>
@@ -1967,6 +2089,249 @@ export default function ExamShufflerPage() {
                           </div>
                         </div>
                       )}
+
+                      {/* WORD BANK (กรอบคำตอบ) EDITOR */}
+                      {q.type === 'word_bank' && (
+                        <div className="p-4 bg-white rounded-2xl border border-indigo-200/80 space-y-4">
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-xs font-bold text-indigo-900 flex items-center gap-1.5">
+                                📦 คำในกรอบคำตอบ (Word Bank) — พิมพ์คั่นด้วย | หรือ , ได้เลย:
+                              </span>
+                              <div className="flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const fromAnswers = (q.subItems || [])
+                                      .map((s) => s.answer.trim())
+                                      .filter(Boolean);
+                                    const merged = Array.from(new Set([...(q.wordBank || []), ...fromAnswers]));
+                                    handleUpdateQuestion(idx, { ...q, wordBank: merged });
+                                  }}
+                                  className="px-2.5 py-1 text-[11px] font-bold bg-indigo-50 text-indigo-700 hover:bg-indigo-100 rounded-lg border border-indigo-200 transition"
+                                >
+                                  ✨ ดึงเฉลยข้อย่อยลงกรอบ
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const current = [...(q.wordBank || [])];
+                                    handleUpdateQuestion(idx, {
+                                      ...q,
+                                      wordBank: shuffleArray(current),
+                                    });
+                                  }}
+                                  className="px-2.5 py-1 text-[11px] font-bold bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg border border-violet-200 transition"
+                                >
+                                  🔀 สลับคำในกรอบ
+                                </button>
+                              </div>
+                            </div>
+
+                            <input
+                              type="text"
+                              value={(q.wordBank || []).join(' | ')}
+                              onChange={(e) => {
+                                const words = e.target.value
+                                  .split(/[|,]+/)
+                                  .map((w) => w.trim())
+                                  .filter((w) => w.length > 0);
+                                handleUpdateQuestion(idx, { ...q, wordBank: words });
+                              }}
+                              placeholder="เช่น This PC | Packet | ตัวเลข | โดเมน | CPU | .docx"
+                              className="w-full px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50/30 text-xs font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400"
+                            />
+
+                            {/* Live Word-style preview */}
+                            <div className="p-3 bg-slate-100/90 border border-slate-300 rounded-xl text-center text-xs text-slate-900">
+                              <span className="font-extrabold mr-2">กรอบคำตอบ:</span>
+                              {(q.wordBank || []).length > 0 ? (
+                                (q.wordBank || []).map((w, wIdx) => (
+                                  <span key={wIdx}>
+                                    <span className="font-medium">{w}</span>
+                                    {wIdx < (q.wordBank || []).length - 1 && (
+                                      <span className="mx-2 text-slate-400">|</span>
+                                    )}
+                                  </span>
+                                ))
+                              ) : (
+                                <span className="text-slate-400">ยังไม่มีคำในกรอบคำตอบ</span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Sub-questions for Word Bank */}
+                          <div className="space-y-2 pt-2 border-t border-slate-100">
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-bold text-slate-800">
+                                ✏️ รายการข้อย่อยเติมคำ (และเฉลยจากกรอบคำตอบ):
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const currentSub = q.subItems || [];
+                                  handleUpdateQuestion(idx, {
+                                    ...q,
+                                    subItems: [
+                                      ...currentSub,
+                                      { label: `ข้อความข้อที่ ${currentSub.length + 1} ............`, answer: '' },
+                                    ],
+                                  });
+                                }}
+                                className="px-2.5 py-1 text-[11px] font-bold bg-emerald-50 text-emerald-700 hover:bg-emerald-100 rounded-lg border border-emerald-200 transition"
+                              >
+                                + เพิ่มข้อย่อย
+                              </button>
+                            </div>
+
+                            <div className="space-y-2">
+                              {(q.subItems || []).map((sub, sIdx) => (
+                                <div key={sIdx} className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                                  <span className="text-xs font-bold text-slate-500 w-5">{sIdx + 1}.</span>
+                                  <input
+                                    type="text"
+                                    value={sub.label}
+                                    onChange={(e) => {
+                                      const newSub = [...(q.subItems || [])];
+                                      newSub[sIdx] = { ...newSub[sIdx], label: e.target.value };
+                                      handleUpdateQuestion(idx, { ...q, subItems: newSub });
+                                    }}
+                                    placeholder="พิมพ์ประโยคโจทย์เติมคำ..."
+                                    className="flex-1 min-w-[200px] px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-indigo-400"
+                                  />
+                                  <span className="text-xs font-bold text-slate-400">➔</span>
+                                  <input
+                                    type="text"
+                                    list={`wb-list-${q.id}`}
+                                    value={sub.answer}
+                                    onChange={(e) => {
+                                      const newSub = [...(q.subItems || [])];
+                                      newSub[sIdx] = { ...newSub[sIdx], answer: e.target.value };
+                                      handleUpdateQuestion(idx, {
+                                        ...q,
+                                        subItems: newSub,
+                                        correctAnswerText: newSub
+                                          .map((s, i) => `${i + 1}) ${s.answer}`)
+                                          .join(', '),
+                                      });
+                                    }}
+                                    placeholder="เลือก/พิมพ์เฉลย"
+                                    className="w-40 px-3 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50/30 text-xs font-bold text-emerald-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                  />
+                                  {(q.subItems || []).length > 1 && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        const newSub = (q.subItems || []).filter((_, i) => i !== sIdx);
+                                        handleUpdateQuestion(idx, { ...q, subItems: newSub });
+                                      }}
+                                      className="p-1 text-rose-500 hover:bg-rose-50 rounded transition"
+                                    >
+                                      <Trash2 className="w-3.5 h-3.5" />
+                                    </button>
+                                  )}
+                                </div>
+                              ))}
+                              <datalist id={`wb-list-${q.id}`}>
+                                {(q.wordBank || []).map((w, wi) => (
+                                  <option key={wi} value={w} />
+                                ))}
+                              </datalist>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* ORDERING TABLE (เรียงลำดับขั้นตอน) EDITOR */}
+                      {q.type === 'ordering' && (
+                        <div className="p-4 bg-white rounded-2xl border border-rose-200/80 space-y-3">
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-2">
+                            <span className="text-xs font-bold text-rose-900 flex items-center gap-1.5">
+                              🔢 ตารางเรียงลำดับขั้นตอน (พิมพ์ข้อความแต่ละขั้น + ใส่เลขลำดับเฉลย):
+                            </span>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const shuffled = shuffleArray([...(q.orderingItems || [])]);
+                                  handleUpdateQuestion(idx, { ...q, orderingItems: shuffled });
+                                }}
+                                className="px-2.5 py-1 text-[11px] font-bold bg-violet-50 text-violet-700 hover:bg-violet-100 rounded-lg border border-violet-200 transition"
+                              >
+                                🔀 สุ่มสลับแถวโจทย์
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const current = q.orderingItems || [];
+                                  const nextOrder = current.length + 1;
+                                  handleUpdateQuestion(idx, {
+                                    ...q,
+                                    orderingItems: [
+                                      ...current,
+                                      { text: `ขั้นตอนใหม่ที่ ${nextOrder}`, correctOrder: nextOrder },
+                                    ],
+                                  });
+                                }}
+                                className="px-2.5 py-1 text-[11px] font-bold bg-rose-50 text-rose-700 hover:bg-rose-100 rounded-lg border border-rose-200 transition"
+                              >
+                                + เพิ่มขั้นตอน
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            {(q.orderingItems || []).map((item, oIdx) => (
+                              <div key={oIdx} className="flex items-center gap-2">
+                                <span className="text-xs font-bold text-slate-400 w-6">แถว {oIdx + 1}</span>
+                                <input
+                                  type="text"
+                                  value={item.text}
+                                  onChange={(e) => {
+                                    const nextItems = [...(q.orderingItems || [])];
+                                    nextItems[oIdx] = { ...nextItems[oIdx], text: e.target.value };
+                                    handleUpdateQuestion(idx, { ...q, orderingItems: nextItems });
+                                  }}
+                                  placeholder="พิมพ์ข้อความขั้นตอน..."
+                                  className="flex-1 px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold focus:outline-none focus:ring-1 focus:ring-rose-400"
+                                />
+                                <span className="text-xs font-bold text-slate-600 shrink-0">ลำดับที่:</span>
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={20}
+                                  value={item.correctOrder}
+                                  onChange={(e) => {
+                                    const val = Math.max(1, Number(e.target.value) || 1);
+                                    const nextItems = [...(q.orderingItems || [])];
+                                    nextItems[oIdx] = { ...nextItems[oIdx], correctOrder: val };
+                                    handleUpdateQuestion(idx, {
+                                      ...q,
+                                      orderingItems: nextItems,
+                                      correctAnswerText: nextItems
+                                        .map((it, i) => `แถว${i + 1}=${it.correctOrder}`)
+                                        .join(', '),
+                                    });
+                                  }}
+                                  className="w-16 px-2 py-1.5 rounded-lg border border-emerald-300 bg-emerald-50/40 text-center text-xs font-extrabold text-emerald-900 focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                                />
+                                {(q.orderingItems || []).length > 2 && (
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextItems = (q.orderingItems || []).filter((_, i) => i !== oIdx);
+                                      handleUpdateQuestion(idx, { ...q, orderingItems: nextItems });
+                                    }}
+                                    className="p-1 text-rose-500 hover:bg-rose-50 rounded transition"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
                         </div>
 
                         {/* Action Bar at the end of each Section: Continue current section OR Start next section */}
@@ -2036,6 +2401,18 @@ export default function ExamShufflerPage() {
                       className="bg-white hover:bg-slate-50 text-emerald-800 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 border border-emerald-200"
                     >
                       <Plus className="w-3.5 h-3.5" /> 💻 เพิ่มโจทย์โค้ด/เติมผลลัพธ์
+                    </button>
+                    <button
+                      onClick={() => handleAddQuestion('word_bank')}
+                      className="bg-white hover:bg-indigo-50 text-indigo-800 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 border border-indigo-200"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> 📦 เพิ่มโจทย์กรอบคำตอบ
+                    </button>
+                    <button
+                      onClick={() => handleAddQuestion('ordering')}
+                      className="bg-white hover:bg-rose-50 text-rose-800 font-bold px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 border border-rose-200"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> 🔢 เพิ่มโจทย์เรียงลำดับ
                     </button>
                   </div>
 
@@ -2525,7 +2902,11 @@ export default function ExamShufflerPage() {
                         ?.questions.map((q, idx, allQs) => {
                           const qSec =
                             q.section ||
-                            (q.type === 'coding_output' || q.type === 'fill_blank' || q.type === 'matching'
+                            (q.type === 'coding_output' ||
+                            q.type === 'fill_blank' ||
+                            q.type === 'matching' ||
+                            q.type === 'word_bank' ||
+                            q.type === 'ordering'
                               ? 2
                               : q.type === 'essay'
                               ? 3
@@ -2533,7 +2914,11 @@ export default function ExamShufflerPage() {
                           const prevQ = idx > 0 ? allQs[idx - 1] : null;
                           const prevSec = prevQ
                             ? prevQ.section ||
-                              (prevQ.type === 'coding_output' || prevQ.type === 'fill_blank' || prevQ.type === 'matching'
+                              (prevQ.type === 'coding_output' ||
+                              prevQ.type === 'fill_blank' ||
+                              prevQ.type === 'matching' ||
+                              prevQ.type === 'word_bank' ||
+                              prevQ.type === 'ordering'
                                 ? 2
                                 : prevQ.type === 'essay'
                                 ? 3
@@ -2718,6 +3103,71 @@ export default function ExamShufflerPage() {
                               </div>
                             )}
 
+                            {/* Word Bank (กรอบคำตอบ) Render on Test Paper */}
+                            {q.type === 'word_bank' && (
+                              <div className="pl-2 py-1.5 space-y-3">
+                                {/* Word-style Shaded Box */}
+                                <div className="w-full bg-slate-100 border border-slate-400 px-4 py-2.5 text-center text-[13px] text-slate-900 leading-relaxed print:bg-slate-100">
+                                  <span className="font-extrabold mr-2">กรอบคำตอบ:</span>
+                                  {(q.wordBank || []).map((word, wIdx) => (
+                                    <span key={wIdx}>
+                                      <span className="font-medium">{word}</span>
+                                      {wIdx < (q.wordBank || []).length - 1 && (
+                                        <span className="mx-2.5 text-slate-500">|</span>
+                                      )}
+                                    </span>
+                                  ))}
+                                </div>
+
+                                {/* Numbered Fill-in-the-Blank Sub-items */}
+                                {(q.subItems || []).length > 0 && (
+                                  <div className="space-y-2 pl-1 pt-0.5">
+                                    {(q.subItems || []).map((sub, sIdx) => (
+                                      <div
+                                        key={sIdx}
+                                        className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-xs text-slate-900 leading-relaxed"
+                                      >
+                                        <span className="font-bold text-slate-800 shrink-0">{sIdx + 1}.</span>
+                                        <span className="font-medium">
+                                          <FormattedMathText text={sub.label} />
+                                        </span>
+                                        <span className="inline-flex items-center justify-center min-w-[130px] border-b border-dotted border-slate-800 px-2 pb-0.5 font-bold text-emerald-700">
+                                          {showTeacherKeyOnPaper ? sub.answer : '\u00A0'}
+                                        </span>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
+                            {/* Ordering Table (ตารางเรียงลำดับขั้นตอน) Render on Test Paper */}
+                            {q.type === 'ordering' && (
+                              <div className="pl-2 py-1.5">
+                                <table className="w-full border-collapse border border-slate-400 text-[13px] text-slate-900 bg-white">
+                                  <tbody>
+                                    {(q.orderingItems || []).map((item, oIdx) => (
+                                      <tr key={oIdx} className="border-b border-slate-400 last:border-b-0">
+                                        <td className="border-r border-slate-400 px-3.5 py-2.5 font-medium text-slate-900 w-[74%]">
+                                          <FormattedMathText text={item.text} />
+                                        </td>
+                                        <td className="px-3 py-2.5 text-center font-medium text-slate-800 w-[26%] whitespace-nowrap">
+                                          <span>ลำดับที่ </span>
+                                          {showTeacherKeyOnPaper ? (
+                                            <span className="inline-block min-w-[28px] font-extrabold text-emerald-700 border-b border-emerald-600">
+                                              {item.correctOrder}
+                                            </span>
+                                          ) : (
+                                            <span>......</span>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+
                             {/* Matching Question Render on Test Paper */}
                             {q.type === 'matching' && (
                               <div className="pl-4 py-2 space-y-3">
@@ -2775,6 +3225,10 @@ export default function ExamShufflerPage() {
                                     ? 'ข้อเขียน'
                                     : q.type === 'coding_output'
                                     ? 'เติมผลลัพธ์'
+                                    : q.type === 'word_bank'
+                                    ? 'กรอบคำตอบ'
+                                    : q.type === 'ordering'
+                                    ? 'เรียงลำดับ'
                                     : q.type === 'matching'
                                     ? 'จับคู่'
                                     : CHOICE_LABELS[q.correctOptionIndex]}
@@ -2793,7 +3247,13 @@ export default function ExamShufflerPage() {
                   const versionQuestions = currentVer?.questions || [];
                   const mcQs = versionQuestions.filter((q) => !q.type || q.type === 'multiple_choice');
                   const subjectiveQs = versionQuestions.filter(
-                    (q) => q.type === 'fill_blank' || q.type === 'essay' || q.type === 'matching' || q.type === 'coding_output'
+                    (q) =>
+                      q.type === 'fill_blank' ||
+                      q.type === 'essay' ||
+                      q.type === 'matching' ||
+                      q.type === 'coding_output' ||
+                      q.type === 'word_bank' ||
+                      q.type === 'ordering'
                   );
 
                   const optLabels = sheetOptionStyle === 'thai' ? CHOICE_LABELS : ['A', 'B', 'C', 'D', 'E'];
@@ -3018,6 +3478,47 @@ export default function ExamShufflerPage() {
                                     </div>
                                   )}
 
+                                  {q.type === 'word_bank' && (
+                                    <div className="space-y-2 pt-1">
+                                      <div className="bg-slate-100 border border-slate-300 px-3 py-1.5 text-center text-[11px] text-slate-900">
+                                        <span className="font-bold mr-1.5">กรอบคำตอบ:</span>
+                                        {(q.wordBank || []).join('  |  ')}
+                                      </div>
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                        {(q.subItems || []).map((sub, sIdx) => (
+                                          <div key={sIdx} className="flex items-center gap-2 text-xs">
+                                            <span className="font-bold text-slate-800 shrink-0">{sIdx + 1}.</span>
+                                            <div className="flex-1 border-b-2 border-dotted border-slate-800 min-h-[24px] px-2 flex items-center font-bold text-emerald-800">
+                                              {showTeacherKeyOnPaper ? sub.answer : ''}
+                                            </div>
+                                          </div>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  )}
+
+                                  {q.type === 'ordering' && (
+                                    <div className="pt-1">
+                                      <table className="w-full border-collapse border border-slate-400 text-xs bg-white">
+                                        <tbody>
+                                          {(q.orderingItems || []).map((item, oIdx) => (
+                                            <tr key={oIdx} className="border-b border-slate-400 last:border-b-0">
+                                              <td className="border-r border-slate-400 px-2.5 py-1.5 text-slate-800 w-[74%]">
+                                                {item.text}
+                                              </td>
+                                              <td className="px-2 py-1.5 text-center text-slate-800 w-[26%] whitespace-nowrap">
+                                                ลำดับที่{' '}
+                                                <span className="font-extrabold text-emerald-700">
+                                                  {showTeacherKeyOnPaper ? item.correctOrder : '......'}
+                                                </span>
+                                              </td>
+                                            </tr>
+                                          ))}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  )}
+
                                   {q.type === 'matching' && (
                                     <div className="grid grid-cols-2 md:grid-cols-4 gap-2 pt-1">
                                       {(q.matchingPairs || []).map((pair, pIdx) => (
@@ -3093,8 +3594,12 @@ export default function ExamShufflerPage() {
                                 if (!qInVersion) return <td key={v.versionCode}>-</td>;
 
                                 const correctChoiceLabel =
-                                  qInVersion.type === 'coding_output'
+                                  qInVersion.type === 'coding_output' || qInVersion.type === 'word_bank'
                                     ? (qInVersion.subItems || []).map((s, i) => `${i + 1})${s.answer}`).join(', ')
+                                    : qInVersion.type === 'ordering'
+                                    ? (qInVersion.orderingItems || [])
+                                        .map((it, i) => `แถว${i + 1}=${it.correctOrder}`)
+                                        .join(', ')
                                     : qInVersion.type === 'fill_blank' || qInVersion.type === 'essay'
                                     ? `[${qInVersion.correctAnswerText || 'ข้อเขียน'}]`
                                     : CHOICE_LABELS[qInVersion.correctOptionIndex];
