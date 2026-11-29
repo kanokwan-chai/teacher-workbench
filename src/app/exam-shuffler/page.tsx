@@ -3065,87 +3065,21 @@ export default function ExamShufflerPage() {
                             </div>
 
                             {q.imageUrl && (
-                              <div className="pl-3 my-1.5 group/img">
-                                {/* Live Resize Bar on Paper Preview (hidden when printing) */}
-                                <div className="print:hidden mb-1 flex flex-wrap items-center gap-1.5 opacity-75 group-hover/img:opacity-100 transition text-[10px]">
-                                  <span className="font-bold text-slate-500">ขนาดภาพ {q.imageWidth ?? 55}%</span>
-                                  <input
-                                    type="range"
-                                    min={15}
-                                    max={100}
-                                    step={5}
-                                    value={q.imageWidth ?? 55}
-                                    onChange={(e) => {
-                                      const newWidth = Number(e.target.value);
-                                      setQuestions((prev) =>
-                                        prev.map((item, i) =>
-                                          i === q.questionIndexOriginal
-                                            ? { ...item, imageWidth: newWidth }
-                                            : item
-                                        )
-                                      );
-                                      setGeneratedVersions((prev) =>
-                                        prev.map((ver) => ({
-                                          ...ver,
-                                          questions: ver.questions.map((vq) =>
-                                            vq.questionIndexOriginal === q.questionIndexOriginal
-                                              ? { ...vq, imageWidth: newWidth }
-                                              : vq
-                                          ),
-                                        }))
-                                      );
-                                    }}
-                                    className="w-24 accent-violet-600 cursor-pointer"
-                                  />
-                                  {(['left', 'center', 'right'] as const).map((al) => (
-                                    <button
-                                      key={al}
-                                      type="button"
-                                      onClick={() => {
-                                        setQuestions((prev) =>
-                                          prev.map((item, i) =>
-                                            i === q.questionIndexOriginal
-                                              ? { ...item, imageAlign: al }
-                                              : item
-                                          )
-                                        );
-                                        setGeneratedVersions((prev) =>
-                                          prev.map((ver) => ({
-                                            ...ver,
-                                            questions: ver.questions.map((vq) =>
-                                              vq.questionIndexOriginal === q.questionIndexOriginal
-                                                ? { ...vq, imageAlign: al }
-                                                : vq
-                                            ),
-                                          }))
-                                        );
-                                      }}
-                                      className={`px-1.5 py-0.5 rounded font-bold border ${
-                                        (q.imageAlign || 'left') === al
-                                          ? 'bg-violet-600 text-white border-violet-600'
-                                          : 'bg-white text-slate-500 border-slate-200 hover:bg-violet-50'
-                                      }`}
-                                    >
-                                      {al === 'left' ? 'ซ้าย' : al === 'center' ? 'กลาง' : 'ขวา'}
-                                    </button>
-                                  ))}
-                                </div>
-                                <div
-                                  className={`flex ${
-                                    q.imageAlign === 'center'
-                                      ? 'justify-center'
-                                      : q.imageAlign === 'right'
-                                      ? 'justify-end'
-                                      : 'justify-start'
-                                  }`}
-                                >
-                                  <img
-                                    src={q.imageUrl}
-                                    alt={`โจทย์ข้อ ${idx + 1}`}
-                                    style={{ width: `${q.imageWidth ?? 55}%` }}
-                                    className="max-w-full h-auto object-contain rounded border border-slate-200 print:border-none"
-                                  />
-                                </div>
+                              <div
+                                className={`pl-3 my-1.5 flex ${
+                                  q.imageAlign === 'center'
+                                    ? 'justify-center'
+                                    : q.imageAlign === 'right'
+                                    ? 'justify-end'
+                                    : 'justify-start'
+                                }`}
+                              >
+                                <img
+                                  src={q.imageUrl}
+                                  alt={`โจทย์ข้อ ${idx + 1}`}
+                                  style={{ width: `${q.imageWidth ?? 55}%` }}
+                                  className="max-w-full h-auto object-contain rounded border border-slate-200 print:border-none"
+                                />
                               </div>
                             )}
 
