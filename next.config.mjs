@@ -8,7 +8,7 @@ const cspDirectives = [
   "font-src 'self' data: https://fonts.gstatic.com https://cdn.jsdelivr.net",
   "img-src 'self' data: blob:",
   "media-src 'self' blob:",
-  "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
+  "connect-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net",
   "worker-src 'self' blob: https://cdnjs.cloudflare.com",
   "frame-src 'none'",
   "frame-ancestors 'none'",

@@ -28,10 +28,8 @@ export default function OMRDashboardPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [exams, setExams] = useState<Exam[]>([]);
   const [scans, setScans] = useState<ScanRecord[]>([]);
-  const [isSupabaseConnected, setIsSupabaseConnected] = useState(false);
 
   const loadData = async () => {
-    setIsSupabaseConnected(OMRStore.isSupabaseConnected());
     const stds = await OMRStore.fetchStudentsAsync();
     const exms = await OMRStore.fetchExamsAsync();
     const scns = await OMRStore.fetchScansAsync();
@@ -84,48 +82,23 @@ export default function OMRDashboardPage() {
       />
 
       <div className="p-6 md:p-8 max-w-7xl mx-auto w-full space-y-8">
-        {/* Supabase Connection Status Bar */}
-        <div
-          className={`p-4 rounded-3xl border flex flex-col md:flex-row items-center justify-between gap-4 ${
-            isSupabaseConnected
-              ? 'bg-emerald-50/80 border-emerald-200 text-emerald-900'
-              : 'bg-amber-50/80 border-amber-200 text-amber-900'
-          }`}
-        >
+        {/* Local Storage Info Bar */}
+        <div className="p-4 rounded-3xl border bg-sky-50/80 border-sky-200 text-sky-900 flex flex-col md:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div
-              className={`w-10 h-10 rounded-2xl flex items-center justify-center font-bold ${
-                isSupabaseConnected ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'
-              }`}
-            >
+            <div className="w-10 h-10 rounded-2xl flex items-center justify-center font-bold bg-sky-100 text-sky-700">
               <Database className="w-5 h-5" />
             </div>
             <div>
-              <div className="flex items-center gap-2">
-                <h4 className="text-xs font-bold">
-                  {isSupabaseConnected
-                    ? '🟢 เชื่อมต่อฐานข้อมูล Supabase PostgreSQL สำเร็จ (Live Cloud Database)'
-                    : '🟡 ยังไม่ได้เชื่อมต่อ Supabase Database (กำลังใช้ Local Offline Store)'}
-                </h4>
-              </div>
+              <h4 className="text-xs font-bold">
+                💾 ระบบจัดเก็บข้อมูลในเครื่อง (Local Storage Mode)
+              </h4>
               <p className="text-[11px] opacity-80 mt-0.5">
-                {isSupabaseConnected
-                  ? 'ข้อมูลนักเรียน ข้อสอบ และผลการตรวจจะถูกบันทึกลงใน Supabase Cloud โดยอัตโนมัติ'
-                  : 'ระบุ NEXT_PUBLIC_SUPABASE_URL และ NEXT_PUBLIC_SUPABASE_ANON_KEY ในหน้า Settings เพื่อเปิดใช้ฐานข้อมูล Cloud'}
+                ข้อมูลนักเรียน ข้อสอบ และผลการตรวจถูกบันทึกไว้ในเบราว์เซอร์เครื่องนี้อย่างเป็นส่วนตัว
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {!isSupabaseConnected && (
-              <Link
-                href="/settings"
-                className="bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 shadow-xs transition"
-              >
-                <Link2 className="w-3.5 h-3.5" /> ตั้งค่าเชื่อมต่อ Supabase
-              </Link>
-            )}
-
             <button
               onClick={handleClearAllData}
               className="bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 font-bold py-2 px-4 rounded-xl text-xs flex items-center gap-1.5 transition"
