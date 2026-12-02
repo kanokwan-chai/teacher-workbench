@@ -119,7 +119,12 @@ const SAMPLE_QUESTIONS: Question[] = [
   },
 ];
 
-const CHOICE_LABELS = ['ก', 'ข', 'ค', 'ง', 'จ'];
+const CHOICE_LABELS = [
+  'ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ', 'ฌ', 'ญ',
+  'ฎ', 'ฏ', 'ฐ', 'ฑ', 'ฒ', 'ณ', 'ด', 'ต', 'ถ', 'ท',
+  'ธ', 'น', 'บ', 'ป', 'ผ', 'ฝ', 'พ', 'ฟ', 'ภ', 'ม',
+  'ย', 'ร', 'ล', 'ว', 'ศ', 'ษ', 'ส', 'ห', 'ฬ', 'อ', 'ฮ',
+];
 
 const cleanOptionText = (text: string): string => {
   if (!text) return '';
