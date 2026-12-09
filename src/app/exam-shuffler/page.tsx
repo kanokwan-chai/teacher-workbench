@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useRef, useEffect } from 'react';
+import { Fragment, useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { Header } from '@/components/layout/Header';
 import { FormattedMathText } from '@/components/common/FormattedMathText';
@@ -3132,23 +3132,23 @@ export default function ExamShufflerPage() {
 
                     {/* Questions Render */}
                     <div
-                      style={
+                      className={
                         paperColumns === 2
-                          ? {
-                              columnCount: 2,
-                              columnGap: '1.5rem',
-                              columnRule: '1px solid #cbd5e1',
-                              columnFill: 'auto',
-                            }
-                          : undefined
+                          ? `grid grid-cols-2 gap-x-6 items-start ${
+                              paperSpacing === 'compact'
+                                ? 'gap-y-2.5'
+                                : paperSpacing === 'spacious'
+                                ? 'gap-y-6'
+                                : 'gap-y-4'
+                            }`
+                          : `${
+                              paperSpacing === 'compact'
+                                ? 'space-y-2.5'
+                                : paperSpacing === 'spacious'
+                                ? 'space-y-8'
+                                : 'space-y-4'
+                            }`
                       }
-                      className={`print:block ${
-                        paperSpacing === 'compact'
-                          ? 'space-y-2.5'
-                          : paperSpacing === 'spacious'
-                          ? 'space-y-8'
-                          : 'space-y-4'
-                      }`}
                     >
                       {generatedVersions
                         .find((v) => v.versionCode === activePreviewVersion)
@@ -3178,6 +3178,13 @@ export default function ExamShufflerPage() {
                                 : 1)
                             : null;
                           const isNewSection = idx === 0 || qSec !== prevSec;
+                          const isFullWidthItem =
+                            paperColumns === 2 &&
+                            (q.type === 'word_bank' ||
+                              q.type === 'ordering' ||
+                              q.type === 'matching' ||
+                              q.type === 'essay' ||
+                              q.type === 'coding_output');
 
                           let secTitle = mcTitle;
                           let secInstruction = mcInstruction;
@@ -3193,9 +3200,13 @@ export default function ExamShufflerPage() {
                           }
 
                           return (
-                            <div key={idx} className="space-y-1.5 print-keep-together break-inside-avoid mb-2.5">
+                            <Fragment key={idx}>
                               {showSectionHeaders && isNewSection && (
-                                <div className="mt-1 mb-1.5 px-2.5 py-1.5 bg-slate-100 border-l-4 border-slate-900 rounded-r-lg print:bg-slate-100">
+                                <div
+                                  className={`${
+                                    paperColumns === 2 ? 'col-span-2' : ''
+                                  } mt-1 mb-1 px-2.5 py-1.5 bg-slate-100 border-l-4 border-slate-900 rounded-r-lg print:bg-slate-100 break-after-avoid`}
+                                >
                                   <input
                                     type="text"
                                     value={secTitle}
@@ -3222,6 +3233,11 @@ export default function ExamShufflerPage() {
                                   />
                                 </div>
                               )}
+                              <div
+                                className={`space-y-1.5 print-keep-together break-inside-avoid ${
+                                  isFullWidthItem ? 'col-span-2' : ''
+                                }`}
+                              >
 
                               <div className="space-y-1">
                             <div className="text-xs md:text-sm font-bold text-slate-900 flex items-start gap-1 leading-snug">
@@ -3462,7 +3478,8 @@ export default function ExamShufflerPage() {
                               </div>
                             )}
                           </div>
-                        </div>
+                            </div>
+                          </Fragment>
                       );
                     })}
                     </div>
