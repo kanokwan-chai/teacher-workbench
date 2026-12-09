@@ -208,6 +208,7 @@ export interface ExamBankItem {
     imageUrl?: string | null;
     imageWidth?: number;
     imageAlign?: 'left' | 'center' | 'right';
+    choiceLayout?: 'auto' | '1' | '2' | '4';
     options: string[];
     answerIndex: number;
     correctAnswerText?: string;
@@ -226,6 +227,7 @@ export interface ExamBankItem {
       imageUrl?: string | null;
       imageWidth?: number;
       imageAlign?: 'left' | 'center' | 'right';
+      choiceLayout?: 'auto' | '1' | '2' | '4';
       options: { text: string; originalIndex: number }[];
       correctOptionIndex: number;
       correctAnswerText?: string;

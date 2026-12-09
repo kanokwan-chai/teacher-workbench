@@ -53,6 +53,7 @@ interface Question {
   imageUrl?: string | null;
   imageWidth?: number;
   imageAlign?: 'left' | 'center' | 'right';
+  choiceLayout?: 'auto' | '1' | '2' | '4';
 }
 
 interface ExamVersion {
@@ -65,6 +66,7 @@ interface ExamVersion {
     imageUrl?: string | null;
     imageWidth?: number;
     imageAlign?: 'left' | 'center' | 'right';
+    choiceLayout?: 'auto' | '1' | '2' | '4';
     options: { text: string; originalIndex: number }[];
     correctOptionIndex: number; // New index of the correct answer in shuffled options
     correctAnswerText?: string;
@@ -580,10 +582,14 @@ export default function ExamShufflerPage() {
     return result;
   };
 
-  const getOptionGridClass = (options: { text: string }[]) => {
-    if (choiceLayout === '1') return 'grid grid-cols-1 space-y-0.5';
-    if (choiceLayout === '2') return 'grid grid-cols-2 gap-x-2 gap-y-0.5';
-    if (choiceLayout === '4') return 'grid grid-cols-4 gap-x-2 gap-y-0.5';
+  const getOptionGridClass = (
+    options: { text: string }[],
+    qLayout?: 'auto' | '1' | '2' | '4'
+  ) => {
+    const effective = qLayout || choiceLayout;
+    if (effective === '1') return 'grid grid-cols-1 space-y-0.5';
+    if (effective === '2') return 'grid grid-cols-2 gap-x-2 gap-y-0.5';
+    if (effective === '4') return 'grid grid-cols-4 gap-x-2 gap-y-0.5';
 
     // AUTO:
     const maxLen = Math.max(...options.map((o) => cleanOptionText(o.text).length));
@@ -678,6 +684,7 @@ export default function ExamShufflerPage() {
           imageUrl: q.imageUrl || null,
           imageWidth: q.imageWidth ?? 55,
           imageAlign: q.imageAlign || 'left',
+          choiceLayout: q.choiceLayout,
           options: optList,
           correctOptionIndex: correctIndex,
           correctAnswerText: q.correctAnswerText || '',
@@ -2069,7 +2076,52 @@ export default function ExamShufflerPage() {
 
                       {/* Question Answer / Options Editor according to Question Type */}
                       {(!q.type || q.type === 'multiple_choice') && (
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 pl-2">
+                        <div className="space-y-2.5 pl-2">
+                          {/* Per-Question Option Column Layout Selector */}
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                            <span className="font-bold text-slate-500 mr-1">📐 เรียงตัวเลือกข้อนี้:</span>
+                            {(
+                              [
+                                { id: undefined, label: '⚡ ตามค่าหลัก' },
+                                { id: 'auto', label: 'อัตโนมัติ' },
+                                { id: '1', label: '1 คอลัมน์ (เรียงลง)' },
+                                { id: '2', label: '2 คอลัมน์ (ก-ข / ค-ง)' },
+                                { id: '4', label: '4 คอลัมน์ (แนวนอน)' },
+                              ] as const
+                            ).map((opt) => {
+                              const isSelected = q.choiceLayout === opt.id;
+                              return (
+                                <button
+                                  key={opt.label}
+                                  type="button"
+                                  onClick={() => {
+                                    handleUpdateQuestion(idx, { ...q, choiceLayout: opt.id });
+                                    if (generatedVersions.length > 0) {
+                                      setGeneratedVersions((prev) =>
+                                        prev.map((ver) => ({
+                                          ...ver,
+                                          questions: ver.questions.map((vq) =>
+                                            vq.questionIndexOriginal === idx
+                                              ? { ...vq, choiceLayout: opt.id }
+                                              : vq
+                                          ),
+                                        }))
+                                      );
+                                    }
+                                  }}
+                                  className={`px-2 py-0.5 rounded-lg font-bold border transition cursor-pointer ${
+                                    isSelected
+                                      ? 'bg-violet-600 text-white border-violet-600 shadow-2xs'
+                                      : 'bg-white text-slate-600 border-slate-200 hover:bg-violet-50 hover:text-violet-700'
+                                  }`}
+                                >
+                                  {opt.label}
+                                </button>
+                              );
+                            })}
+                          </div>
+
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                           {q.options.map((opt, oIdx) => (
                             <div
                               key={oIdx}
@@ -2109,6 +2161,7 @@ export default function ExamShufflerPage() {
                               )}
                             </div>
                           ))}
+                          </div>
                         </div>
                       )}
 
@@ -3266,7 +3319,7 @@ export default function ExamShufflerPage() {
 
                             {/* Multiple Choice Options */}
                             {(!q.type || q.type === 'multiple_choice') && (
-                              <div className={`${getOptionGridClass(q.options)} pl-3 text-xs font-medium text-slate-800`}>
+                              <div className={`${getOptionGridClass(q.options, q.choiceLayout)} pl-3 text-xs font-medium text-slate-800`}>
                                 {q.options.map((opt, oIdx) => {
                                   const isCorrect = showTeacherKeyOnPaper && q.correctOptionIndex === oIdx;
                                   return (
