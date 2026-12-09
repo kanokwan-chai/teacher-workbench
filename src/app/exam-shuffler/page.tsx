@@ -175,6 +175,9 @@ export default function ExamShufflerPage() {
   const [sheetOptionStyle, setSheetOptionStyle] = useState<'thai' | 'english'>('thai');
   const [paperSpacing, setPaperSpacing] = useState<'compact' | 'normal' | 'spacious'>('compact');
   const [paperColumns, setPaperColumns] = useState<1 | 2>(2);
+  const [showInstructions, setShowInstructions] = useState(true);
+  const [showStudentInfoLine, setShowStudentInfoLine] = useState(true);
+  const [showSectionHeaders, setShowSectionHeaders] = useState(true);
 
   // Section Headers & Instructions per Question Type
   const [mcTitle, setMcTitle] = useState('ตอนที่ 1: ข้อสอบแบบเลือกตอบ (ปรนัย)');
@@ -1130,7 +1133,7 @@ export default function ExamShufflerPage() {
   };
 
   return (
-    <div className="flex-1 flex flex-col min-w-0 pb-12">
+    <div className="flex-1 flex flex-col min-w-0 pb-12 print:block print:pb-0">
       <Header
         title="สลับข้อสอบ A-B-C"
         subtitle="สุ่มลำดับข้อสอบ สุ่มสลับตัวเลือกคำตอบ พร้อมสร้างเฉลยอัตโนมัติ"
@@ -2889,6 +2892,38 @@ export default function ExamShufflerPage() {
 
                         <span className="text-slate-300">|</span>
 
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:bg-violet-50 transition">
+                          <input
+                            type="checkbox"
+                            checked={showInstructions}
+                            onChange={(e) => setShowInstructions(e.target.checked)}
+                            className="w-3.5 h-3.5 accent-violet-600 cursor-pointer"
+                          />
+                          <span className="text-slate-700 font-bold">แสดงคำชี้แจงด้านบน</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:bg-violet-50 transition">
+                          <input
+                            type="checkbox"
+                            checked={showStudentInfoLine}
+                            onChange={(e) => setShowStudentInfoLine(e.target.checked)}
+                            className="w-3.5 h-3.5 accent-violet-600 cursor-pointer"
+                          />
+                          <span className="text-slate-700 font-bold">แสดงช่องชื่อ-เลขที่</span>
+                        </label>
+
+                        <label className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-white border border-slate-200 cursor-pointer hover:bg-violet-50 transition">
+                          <input
+                            type="checkbox"
+                            checked={showSectionHeaders}
+                            onChange={(e) => setShowSectionHeaders(e.target.checked)}
+                            className="w-3.5 h-3.5 accent-violet-600 cursor-pointer"
+                          />
+                          <span className="text-slate-700 font-bold">แสดงหัวข้อตอน</span>
+                        </label>
+
+                        <span className="text-slate-300">|</span>
+
                         <button
                           type="button"
                           onClick={() => {
@@ -3066,7 +3101,7 @@ export default function ExamShufflerPage() {
                       </div>
 
                       {/* Numbered Instructions Block */}
-                      {instructionText.trim() && (
+                      {showInstructions && instructionText.trim() && (
                         <div className="bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-[11px] text-slate-700 leading-snug">
                           <span className="font-bold text-slate-900 mr-1.5">คำชี้แจง:</span>
                           {formatInstructionsToList(instructionText).map((line, idx) => (
@@ -3078,20 +3113,22 @@ export default function ExamShufflerPage() {
                       )}
                     </div>
 
-                    <div className="text-xs text-slate-700 font-semibold flex items-center justify-between gap-4 border-b border-slate-300 pb-1.5">
-                      <div className="flex-1 flex items-center gap-1.5">
-                        <span className="whitespace-nowrap">ชื่อ-นามสกุล:</span>
-                        <div className="flex-1 border-b border-dotted border-slate-600 h-3.5"></div>
+                    {showStudentInfoLine && (
+                      <div className="text-xs text-slate-700 font-semibold flex items-center justify-between gap-4 border-b border-slate-300 pb-1.5">
+                        <div className="flex-1 flex items-center gap-1.5">
+                          <span className="whitespace-nowrap">ชื่อ-นามสกุล:</span>
+                          <div className="flex-1 border-b border-dotted border-slate-600 h-3.5"></div>
+                        </div>
+                        <div className="w-28 flex items-center gap-1.5">
+                          <span className="whitespace-nowrap">ชั้น:</span>
+                          <div className="flex-1 border-b border-dotted border-slate-600 h-3.5"></div>
+                        </div>
+                        <div className="w-24 flex items-center gap-1.5">
+                          <span className="whitespace-nowrap">เลขที่:</span>
+                          <div className="flex-1 border-b border-dotted border-slate-600 h-3.5"></div>
+                        </div>
                       </div>
-                      <div className="w-28 flex items-center gap-1.5">
-                        <span className="whitespace-nowrap">ชั้น:</span>
-                        <div className="flex-1 border-b border-dotted border-slate-600 h-3.5"></div>
-                      </div>
-                      <div className="w-24 flex items-center gap-1.5">
-                        <span className="whitespace-nowrap">เลขที่:</span>
-                        <div className="flex-1 border-b border-dotted border-slate-600 h-3.5"></div>
-                      </div>
-                    </div>
+                    )}
 
                     {/* Questions Render */}
                     <div
@@ -3101,10 +3138,11 @@ export default function ExamShufflerPage() {
                               columnCount: 2,
                               columnGap: '1.5rem',
                               columnRule: '1px solid #cbd5e1',
+                              columnFill: 'auto',
                             }
                           : undefined
                       }
-                      className={`${
+                      className={`print:block ${
                         paperSpacing === 'compact'
                           ? 'space-y-2.5'
                           : paperSpacing === 'spacious'
@@ -3156,7 +3194,7 @@ export default function ExamShufflerPage() {
 
                           return (
                             <div key={idx} className="space-y-1.5 print-keep-together break-inside-avoid mb-2.5">
-                              {isNewSection && (
+                              {showSectionHeaders && isNewSection && (
                                 <div className="mt-1 mb-1.5 px-2.5 py-1.5 bg-slate-100 border-l-4 border-slate-900 rounded-r-lg print:bg-slate-100">
                                   <input
                                     type="text"
