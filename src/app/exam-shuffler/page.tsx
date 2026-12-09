@@ -3185,23 +3185,23 @@ export default function ExamShufflerPage() {
 
                     {/* Questions Render */}
                     <div
-                      className={
+                      style={
                         paperColumns === 2
-                          ? `grid grid-cols-2 gap-x-6 items-start ${
-                              paperSpacing === 'compact'
-                                ? 'gap-y-2.5'
-                                : paperSpacing === 'spacious'
-                                ? 'gap-y-6'
-                                : 'gap-y-4'
-                            }`
-                          : `${
-                              paperSpacing === 'compact'
-                                ? 'space-y-2.5'
-                                : paperSpacing === 'spacious'
-                                ? 'space-y-8'
-                                : 'space-y-4'
-                            }`
+                          ? {
+                              columnCount: 2,
+                              columnGap: '1.5rem',
+                              columnRule: '1px solid #cbd5e1',
+                              columnFill: 'auto',
+                            }
+                          : undefined
                       }
+                      className={`block ${
+                        paperSpacing === 'compact'
+                          ? 'space-y-2.5'
+                          : paperSpacing === 'spacious'
+                          ? 'space-y-8'
+                          : 'space-y-4'
+                      }`}
                     >
                       {generatedVersions
                         .find((v) => v.versionCode === activePreviewVersion)
@@ -3256,9 +3256,8 @@ export default function ExamShufflerPage() {
                             <Fragment key={idx}>
                               {showSectionHeaders && isNewSection && (
                                 <div
-                                  className={`${
-                                    paperColumns === 2 ? 'col-span-2' : ''
-                                  } mt-1 mb-1 px-2.5 py-1.5 bg-slate-100 border-l-4 border-slate-900 rounded-r-lg print:bg-slate-100 break-after-avoid`}
+                                  style={paperColumns === 2 ? { columnSpan: 'all' } : undefined}
+                                  className="mt-1 mb-2 px-2.5 py-1.5 bg-slate-100 border-l-4 border-slate-900 rounded-r-lg print:bg-slate-100 break-after-avoid"
                                 >
                                   <input
                                     type="text"
@@ -3287,9 +3286,8 @@ export default function ExamShufflerPage() {
                                 </div>
                               )}
                               <div
-                                className={`space-y-1.5 print-keep-together break-inside-avoid ${
-                                  isFullWidthItem ? 'col-span-2' : ''
-                                }`}
+                                style={isFullWidthItem ? { columnSpan: 'all' } : undefined}
+                                className="space-y-1.5 print-keep-together break-inside-avoid mb-2.5"
                               >
 
                               <div className="space-y-1">
